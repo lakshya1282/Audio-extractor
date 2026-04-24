@@ -26,13 +26,14 @@ export function Converter({ file }: ConverterProps) {
   const [outputUrl, setOutputUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   
-  const ffmpegRef = useRef(new FFmpeg());
+  const ffmpegRef = useRef<FFmpeg | null>(null);
 
   const loadFFmpeg = async () => {
     setLoading(true);
     try {
       const baseURL = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
-      const ffmpeg = ffmpegRef.current;
+      const ffmpeg = ffmpegRef.current ?? new FFmpeg();
+      ffmpegRef.current = ffmpeg;
       
       ffmpeg.on('log', ({ message }) => {
         console.log(message);
@@ -66,6 +67,10 @@ export function Converter({ file }: ConverterProps) {
 
     try {
       const ffmpeg = ffmpegRef.current;
+      if (!ffmpeg) {
+        setError('FFmpeg is not initialized yet. Please load the engine first.');
+        return;
+      }
       const inputName = 'input_video';
       const outputName = `output.${selectedFormat.ext}`;
 
@@ -78,7 +83,9 @@ export function Converter({ file }: ConverterProps) {
       ]);
 
       const data = await ffmpeg.readFile(outputName);
-      const blob = new Blob([data], { type: `audio/${selectedFormat.ext}` });
+      const outputBytes =
+        typeof data === 'string' ? new TextEncoder().encode(data) : Uint8Array.from(data);
+      const blob = new Blob([outputBytes], { type: `audio/${selectedFormat.ext}` });
       const url = URL.createObjectURL(blob);
       setOutputUrl(url);
     } catch (err) {
